@@ -1,0 +1,107 @@
+import hashlib
+import os
+
+
+def get_file_hash(filepath):
+    sha256 = hashlib.sha256()
+    with open(filepath, 'rb') as f:
+        while chunk := f.read(8192):
+            sha256.update(chunk)
+    return sha256.hexdigest()
+
+
+def process_file(filepath, key, mode):
+    key_hash = hashlib.sha256(key.encode()).digest()
+    with open(filepath, 'rb') as f:
+        data = f.read()
+
+    result = bytearray()
+    for i in range(len(data)):
+        result.append(data[i] ^ key_hash[i % len(key_hash)])
+
+    if mode == "encrypt":
+        new_file = filepath + ".enc"
+    else:
+        new_file = filepath + ".dec"
+
+    with open(new_file, 'wb') as f:
+        f.write(result)
+
+    return new_file
+
+
+def main():
+    print("ФАЙЛОВЫЙ МЕНЕДЖЕР")
+
+    filename = input("Имя файла: ")
+
+    print("Введите текст (пустая строка для завершения):")
+    lines = []
+    while True:
+        line = input()
+        if line == "":
+            break
+        lines.append(line)
+
+    with open(filename, 'w', encoding='utf-8') as f:
+        f.write("\n".join(lines))
+
+    print(f"Файл {filename} создан")
+
+    password = input("Пароль: ")
+
+    file_hash = get_file_hash(filename)
+    hash_file = filename + ".hash"
+
+    with open(hash_file, 'w') as f:
+        f.write(file_hash)
+
+    print(f"Хеш сохранен: {hash_file}")
+
+    encrypted_file = process_file(filename, password, "encrypt")
+    print(f"Файл зашифрован: {encrypted_file}")
+
+    with open(hash_file, 'r') as f:
+        saved_hash = f.read().strip()
+
+    current_hash = get_file_hash(filename)
+
+    if current_hash == saved_hash:
+        print("Файл не менялся")
+    else:
+        print("Файл изменен")
+
+    decrypted_file = process_file(encrypted_file, password, "decrypt")
+    print(f"Файл расшифрован: {decrypted_file}")
+
+    decrypted_hash = get_file_hash(decrypted_file)
+
+    if decrypted_hash == saved_hash:
+        print("Расшифрован правильно")
+    else:
+        print("Ошибка расшифровки")
+
+    print("\nСодержимое файла:")
+    print("-" * 30)
+    with open(decrypted_file, 'r', encoding='utf-8') as f:
+        print(f.read())
+    print("-" * 30)
+
+    with open(filename, 'a', encoding='utf-8') as f:
+        f.write("\nДобавленный текст")
+
+    new_hash = get_file_hash(filename)
+
+    if new_hash == saved_hash:
+        print("Не увидел изменения")
+    else:
+        print("Увидел изменения")
+
+    for f in [hash_file, encrypted_file, decrypted_file]:
+        if os.path.exists(f):
+            os.remove(f)
+            print(f"Удален: {f}")
+
+
+if __name__ == "__main__":
+    main()
